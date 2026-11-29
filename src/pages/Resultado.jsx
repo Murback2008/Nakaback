@@ -1,7 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { supabase } from "../services/supabase";
 import { useAuth } from "../context/AuthContext";
 import {
   Clock,
@@ -13,14 +12,30 @@ import {
   RotateCcw,
   Home,
 } from "lucide-react";
-import { formatarTempo, nomesDificuldade } from "../data/cartas";
+
+import {
+  registrarRecorde,
+  buscarRanking,
+} from "../services/pontuacoesService";
+
+import {
+  formatarTempo,
+  nomesDificuldade,
+} from "../data/cartas";
+
 import "../styles/Resultado.css";
 
 function Resultado() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const { usuario, carregando } = useAuth();
+  const {
+    usuario,
+    carregando,
+    pontuacaoPendente,
+    guardarPontuacaoPendente,
+    limparPontuacaoPendente,
+  } = useAuth();
 
   const {
     pontuacao = 0,
@@ -34,7 +49,8 @@ function Resultado() {
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [mensagem, setMensagem] = useState("");
 
-  const processamentoRef = useRef(false);
+  // Evita processar duas vezes o mesmo resultado para a mesma conta.
+  const processamentoRef = useRef("");
 
   function jogarNovamente() {
     navigate("/jogo", {
@@ -50,79 +66,124 @@ function Resultado() {
   }
 
   async function carregarRanking() {
-    const { data, error } = await supabase
-      .from("pontuacoes")
-      .select("user_id, nome_jogador, pontuacao, dificuldade")
-      .order("pontuacao", { ascending: false });
-
-    if (error) {
+    try {
+      const dados = await buscarRanking();
+      setRanking(dados);
+    } catch (error) {
       console.error("Erro ao carregar ranking:", error.message);
       setMensagem("Não foi possível carregar o ranking.");
-      return;
+    } finally {
+      setCarregandoRanking(false);
     }
-
-    // Guarda somente a melhor pontuação de cada jogador.
-    const melhoresPontuacoes = {};
-
-    data.forEach((registro) => {
-      const jogador = melhoresPontuacoes[registro.user_id];
-
-      if (
-        !jogador ||
-        registro.pontuacao > jogador.pontuacao
-      ) {
-        melhoresPontuacoes[registro.user_id] = registro;
-      }
-    });
-
-    const lista = Object.values(melhoresPontuacoes)
-      .sort((a, b) => b.pontuacao - a.pontuacao);
-
-    setRanking(lista);
   }
 
   useEffect(() => {
-    if (carregando || processamentoRef.current) {
+    if (carregando) {
       return;
     }
 
-    processamentoRef.current = true;
+    let ativo = true;
 
     async function finalizarResultado() {
-      // Salva a pontuação somente se o jogador estiver conectado.
-      if (usuario) {
-        const nome =
-          usuario.user_metadata?.nome ||
-          usuario.email?.split("@")[0] ||
-          "Jogador";
+      setCarregandoRanking(true);
 
-        const { error } = await supabase
-          .from("pontuacoes")
-          .insert({
-            user_id: usuario.id,
-            nome_jogador: nome,
+      // Se não estiver conectado, guarda o resultado temporariamente.
+      if (!usuario) {
+        if (!pontuacaoPendente) {
+          guardarPontuacaoPendente({
             pontuacao,
+            jogadas,
+            tempo,
             dificuldade,
+            modo,
           });
-
-        if (error) {
-          console.error("Erro ao salvar pontuação:", error.message);
-          setMensagem("Não foi possível salvar sua pontuação.");
-        } else {
-          setMensagem("Sua pontuação foi salva no ranking!");
         }
-      } else {
+
         setMensagem(
-          "Entre na sua conta para salvar sua pontuação no ranking."
+          "Entre na sua conta para registrar sua pontuação no ranking."
         );
+
+        await carregarRanking();
+        return;
+      }
+
+      // Se existir uma pontuação pendente, utiliza ela.
+      const resultadoParaSalvar = pontuacaoPendente || {
+        pontuacao,
+        jogadas,
+        tempo,
+        dificuldade,
+        modo,
+      };
+
+      const nomeJogador =
+        usuario.user_metadata?.nome || "Jogador";
+
+      const identificador = [
+        usuario.id,
+        resultadoParaSalvar.pontuacao,
+        resultadoParaSalvar.dificuldade,
+      ].join("-");
+
+      if (processamentoRef.current === identificador) {
+        await carregarRanking();
+        return;
+      }
+
+      processamentoRef.current = identificador;
+
+      try {
+        const novoRecorde = await registrarRecorde({
+          nomeJogador,
+          pontuacao: resultadoParaSalvar.pontuacao,
+          dificuldade: resultadoParaSalvar.dificuldade,
+        });
+
+        if (!ativo) return;
+
+        if (novoRecorde) {
+          setMensagem("Novo recorde registrado no ranking!");
+        } else {
+          setMensagem(
+            "Sua pontuação não superou seu recorde anterior. Continue tentando!"
+          );
+        }
+
+        if (pontuacaoPendente) {
+          limparPontuacaoPendente();
+        }
+      } catch (error) {
+        console.error("Erro ao registrar recorde:", error.message);
+
+        if (ativo) {
+          setMensagem(
+            "Não foi possível registrar sua pontuação. Tente novamente."
+          );
+        }
+
+        processamentoRef.current = "";
       }
 
       await carregarRanking();
-      setCarregandoRanking(false);
     }
 
     finalizarResultado();
-  }, [usuario, carregando, pontuacao, dificuldade]);
+
+    return () => {
+      ativo = false;
+    };
+  }, [
+    usuario,
+    carregando,
+    pontuacao,
+    jogadas,
+    tempo,
+    dificuldade,
+    modo,
+    pontuacaoPendente,
+    guardarPontuacaoPendente,
+    limparPontuacaoPendente,
+  ]);
 
   return (
     <main className="pagina pagina-estreita resultado">

@@ -56,8 +56,26 @@ function Identificacao() {
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  const { cadastrar, entrar, recuperarSenha } = useAuth();
+  const {
+    cadastrar,
+    entrar,
+    recuperarSenha,
+    pontuacaoPendente,
+  } = useAuth();
+
   const navigate = useNavigate();
+
+  // Retorna ao resultado se existir uma partida aguardando login.
+  function continuarAposLogin() {
+    if (pontuacaoPendente) {
+      navigate("/resultado", {
+        state: pontuacaoPendente,
+        replace: true,
+      });
+    } else {
+      navigate("/modo-jogo");
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -98,7 +116,7 @@ function Identificacao() {
           setModo("login");
           setSenha("");
         } else {
-          navigate("/modo-jogo");
+          continuarAposLogin();
         }
       } else {
         const { error } = await entrar(
@@ -108,7 +126,7 @@ function Identificacao() {
 
         if (error) throw error;
 
-        navigate("/modo-jogo");
+        continuarAposLogin();
       }
     } catch (error) {
       setErro(traduzirErro(error.message));
