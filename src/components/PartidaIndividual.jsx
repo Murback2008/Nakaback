@@ -1,4 +1,4 @@
-
+//Executa a partida individual
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, RotateCcw, Home } from "lucide-react";
@@ -18,8 +18,10 @@ function PartidaIndividual({ dificuldade, modo }) {
 
     resultadoEnviadoRef.current = true;
 
+    //Como a pontuação é calculada (nunca fica negativa por causa do Math.max(0, ...))
     const pontuacao = Math.max(0, quantidade * 100 - jogadas * 10);
 
+    //Envia o resultado
     navigate("/resultado", {
       replace: true,
       state: {

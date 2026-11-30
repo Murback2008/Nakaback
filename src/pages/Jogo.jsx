@@ -1,4 +1,4 @@
-
+//Decide qual componente de partida será usado
 import { Navigate, useLocation } from "react-router-dom";
 import PartidaIndividual from "../components/PartidaIndividual";
 import PartidaMultiplayer from "../components/PartidaMultiplayer";

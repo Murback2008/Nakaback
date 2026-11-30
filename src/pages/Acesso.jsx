@@ -1,4 +1,4 @@
-
+//Home: Página de inicio 
 import { useNavigate } from "react-router-dom";
 import {
   Play,

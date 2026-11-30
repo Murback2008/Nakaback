@@ -1,4 +1,4 @@
-
+//Rotas
 import { useEffect } from "react";
 import {
   BrowserRouter,
@@ -23,7 +23,7 @@ import Regras from "./pages/Regras";
 import Confirmado from "./pages/Confirmado";
 import RedefinirSenha from "./pages/RedefinirSenha";
 
-// Testa a conexão com o Supabase ao iniciar a aplicação.
+// Testa a conexão com o Supabase ao iniciar a aplicação. Tabelas
 function App() {
   useEffect(() => {
     async function testarConexao() {

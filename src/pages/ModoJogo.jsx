@@ -1,4 +1,4 @@
-
+//SinglePlayer ou MultiPlayer
 import { useNavigate } from "react-router-dom";
 import { UserRound, UsersRound, Sparkles, ArrowRight } from "lucide-react";
 import BotaoVoltar from "../components/BotaoVoltar";

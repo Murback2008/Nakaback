@@ -1,4 +1,4 @@
-
+//Executa a partida MultiPlayer
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, RotateCcw, Home, Crown } from "lucide-react";
